@@ -409,19 +409,26 @@ struct MarkdownPreview: View {
         return Text(value ?? AttributedString(text))
     }
 
-    private func tableCell(_ text: String, alignment: TableAlignment, header: Bool) -> some View {
+    private func tableCell(_ text: String, alignment: TableAlignment, header: Bool, width: CGFloat) -> some View {
         let horizontal: Alignment = alignment == .center ? .center : alignment == .right ? .trailing : .leading
         let multiline: TextAlignment = alignment == .center ? .center : alignment == .right ? .trailing : .leading
         return inline(text)
             .font(fontChoice.font(size: fontSize))
             .fontWeight(header ? .semibold : .regular)
             .multilineTextAlignment(multiline)
-            .frame(minWidth: 60, maxWidth: 300, alignment: horizontal)
+            .frame(width: width, alignment: horizontal)
             .fixedSize(horizontal: false, vertical: true)
             .padding(12)
-            .frame(maxHeight: .infinity, alignment: .topLeading)
-            .overlay(Rectangle().strokeBorder(.secondary.opacity(0.12), lineWidth: 0.5))
             .accessibilityAddTraits(header ? .isHeader : [])
+    }
+
+    private func tableColumnWidths(headers: [String], rows: [[String]]) -> [CGFloat] {
+        headers.indices.map { column in
+            let longest = ([headers[column]] + rows.map { $0[column] })
+                .map { $0.count }
+                .max() ?? 0
+            return min(420, max(120, CGFloat(longest) * CGFloat(fontSize) * 0.55 + 24))
+        }
     }
 
     @ViewBuilder private func blockView(_ block: MarkdownBlock) -> some View {
@@ -446,21 +453,24 @@ struct MarkdownPreview: View {
                 inline(text).foregroundStyle(textColor).italic()
             }.fixedSize(horizontal: false, vertical: true)
         case let .table(headers, alignments, rows):
+            let widths = tableColumnWidths(headers: headers, rows: rows)
             ScrollView(.horizontal) {
                 Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
                     GridRow {
                         ForEach(headers.indices, id: \.self) { column in
-                            tableCell(headers[column], alignment: alignments[column], header: true)
+                            tableCell(headers[column], alignment: alignments[column], header: true, width: widths[column])
                         }
                     }
                     .background(Color.secondary.opacity(0.12))
+                    .overlay(Rectangle().strokeBorder(.secondary.opacity(0.12), lineWidth: 0.5))
                     ForEach(rows.indices, id: \.self) { row in
                         GridRow {
                             ForEach(headers.indices, id: \.self) { column in
-                                tableCell(rows[row][column], alignment: alignments[column], header: false)
+                                tableCell(rows[row][column], alignment: alignments[column], header: false, width: widths[column])
                             }
                         }
                         .background(Color.secondary.opacity(row.isMultiple(of: 2) ? 0.035 : 0.075))
+                        .overlay(Rectangle().strokeBorder(.secondary.opacity(0.12), lineWidth: 0.5))
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8))

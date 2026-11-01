@@ -1,18 +1,16 @@
-# MDReader 0.5.0
+# MDReader 0.5.1
 
-Preview release for macOS 14 and later, supporting Apple Silicon and Intel. Build 7.
+Preview release for macOS 14 and later, supporting Apple Silicon and Intel. Build 8.
 
-- Adds a Mermaid snippet menu to the Markdown formatting toolbar.
-- Includes ready-to-edit Flowchart, Sequence Diagram, State Diagram, and Pie Chart templates.
-- Inserts each snippet as a complete fenced Mermaid block that renders immediately in Preview and Split view.
-- Selects the first meaningful placeholder after insertion so the diagram can be customized without repositioning the cursor.
-- Keeps the snippet menu available on both macOS and iOS/iPadOS.
+- Fixes table rows with long wrapped cells rendering on top of subsequent rows.
+- Sizes table columns from their content while preserving horizontal scrolling for wide tables.
+- Keeps cell alignment, alternating row backgrounds, borders, and selected preview fonts intact.
 
 Validation includes the complete regression suite, macOS and iOS Simulator builds, a universal macOS release build, DMG integrity checks, and published asset checksum verification.
 
 ## Installation
 
-Download `MDReader-0.5.0-macOS-universal.dmg`, mount it, and drag MDReader to Applications.
+Download `MDReader-0.5.1-macOS-universal.dmg`, mount it, and drag MDReader to Applications.
 
 This preview is ad-hoc signed, **not Developer ID signed or notarized**. macOS Gatekeeper may block its first launch. The matching `.sha256` file provides the download checksum.
 
