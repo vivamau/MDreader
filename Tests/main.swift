@@ -19,6 +19,22 @@ expect("| A | B |\n| nope | --- |", [.paragraph("| A | B |\n| nope | --- |")])
 expect("```\n| A | B |\n|---|---|\n```", [.code("| A | B |\n|---|---|")])
 expect("| A | B |\n|---|", [.paragraph("| A | B |\n|---|")])
 print("6 table regression checks passed")
+
+let documentURL = URL(fileURLWithPath: "/workspace/project/AGENTS.md")
+let linkCases = [
+    ("agents.d/manifest.json", "file:///workspace/project/agents.d/manifest.json"),
+    ("./agents.d/90-memory.md", "file:///workspace/project/agents.d/90-memory.md"),
+    ("../guide%20notes.md#setup", "file:///workspace/guide%20notes.md#setup"),
+    ("https://example.com/guide", "https://example.com/guide")
+]
+for (destination, expected) in linkCases {
+    let text = MarkdownBlocks.inlineText("[Open](\(destination))", documentURL: documentURL)
+    precondition(text.runs.first?.link?.absoluteString == expected, "Unexpected URL for \(destination)")
+}
+let unsavedLink = MarkdownBlocks.inlineText("[Open](guide.md)", documentURL: nil)
+precondition(unsavedLink.runs.first?.link?.scheme == nil)
+print("5 Markdown link checks passed")
+
 if CommandLine.arguments.count > 1 {
     let source = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
     let tables = MarkdownBlocks.parse(source).compactMap { block -> [[String]]? in

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import AppKit
 #endif
 #if os(iOS)
+import QuickLook
 import UIKit
 #endif
 
@@ -32,6 +33,10 @@ struct DocumentWorkspace: View {
     @State private var deleting = false
     @State private var pendingDeletion: RecentDocument?
     @State private var openError: String?
+    @State private var linkedFileToChoose: URL?
+    #if os(iOS)
+    @State private var linkedFilePreview: LinkedFilePreview?
+    #endif
 
     @State private var projectName = ""
     @State private var namingProject = false
@@ -116,7 +121,7 @@ struct DocumentWorkspace: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
         } detail: {
-            EditorView(document: $document, documentTitle: fileURL?.lastPathComponent ?? "untitled.md")
+            EditorView(document: $document, fileURL: fileURL, openLinkedFile: openLinkedFile)
         }
         #if os(macOS)
         .background(DocumentWindowReader(reference: documentWindow).frame(width: 0, height: 0))
@@ -125,18 +130,41 @@ struct DocumentWorkspace: View {
             save: { documentWindow.save() }, saveAs: { documentWindow.save(asNewFile: true) },
             isSaving: documentWindow.saving))
         #endif
-        .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.markdownDocument, .plainText]) { result in
+        .fileImporter(isPresented: $showingImporter,
+                      allowedContentTypes: linkedFileToChoose == nil ? [.markdownDocument, .plainText] : [.item],
+                      allowsMultipleSelection: false) { result in
+            let linkedFile = linkedFileToChoose
+            defer {
+                linkedFileToChoose = nil
+                importerProject = nil
+            }
             switch result {
-            case let .success(url):
-                if let projectID = importerProject {
+            case let .success(urls):
+                guard let url = urls.first else { return }
+                if let linkedFile {
+                    guard url.standardizedFileURL.path == linkedFile.path else {
+                        openError = "The link points to “\(linkedFile.lastPathComponent)” in “\(linkedFile.deletingLastPathComponent().path)”."
+                        return
+                    }
+                    openAuthorizedLinkedFile(url)
+                } else if let projectID = importerProject {
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     addURL(url, to: projectID)
                 } else { openURL(url) }
-                importerProject = nil
             case let .failure(error): openError = error.localizedDescription
             }
+        } onCancellation: {
+            linkedFileToChoose = nil
+            importerProject = nil
         }
+        .fileDialogDefaultDirectory(linkedFileToChoose?.deletingLastPathComponent())
+        .fileDialogMessage(linkedFileToChoose.map { Text("Select “\($0.lastPathComponent)” to open the linked file.") })
+        #if os(iOS)
+        .quickLookPreview(Binding(get: { linkedFilePreview?.url }, set: { url in
+            if url == nil { linkedFilePreview = nil }
+        }))
+        #endif
         .fileExporter(isPresented: $showingNewFile, document: newDocument,
                       contentType: .markdownDocument, defaultFilename: "untitled.md") { result in
             defer { newFileProject = nil }
@@ -323,6 +351,42 @@ struct DocumentWorkspace: View {
         catch { openError = error.localizedDescription }
     }
 
+    private func openLinkedFile(_ url: URL) {
+        let host = url.host() ?? ""
+        guard !showingImporter,
+              host.isEmpty || host.caseInsensitiveCompare("localhost") == .orderedSame,
+              !url.path.isEmpty else { return }
+        // A fragment or query is not part of the path handed to the file opener.
+        let target = URL(fileURLWithPath: url.path).standardizedFileURL
+        guard target.path != fileURL?.standardizedFileURL.path else { return }
+
+        if FileManager.default.isReadableFile(atPath: target.path) {
+            openAuthorizedLinkedFile(target)
+        } else {
+            linkedFileToChoose = target
+            showingImporter = true
+        }
+    }
+
+    private func openAuthorizedLinkedFile(_ url: URL) {
+        if ["md", "markdown", "mdown"].contains(url.pathExtension.lowercased()) {
+            openURL(url)
+            return
+        }
+
+        #if os(macOS)
+        Task { @MainActor in
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                _ = try await NSWorkspace.shared.open(url, configuration: .init())
+            } catch { openError = "Couldn’t open “\(url.lastPathComponent)”. \(error.localizedDescription)" }
+        }
+        #else
+        linkedFilePreview = LinkedFilePreview(url: url)
+        #endif
+    }
+
     private func openURL(_ url: URL, replacing oldItem: RecentDocument? = nil) {
         guard !opening else { return }
         opening = true
@@ -356,6 +420,20 @@ struct DocumentWorkspace: View {
 }
 
 #if os(iOS)
+private final class LinkedFilePreview {
+    let url: URL
+    private let hasAccess: Bool
+
+    init(url: URL) {
+        self.url = url
+        hasAccess = url.startAccessingSecurityScopedResource()
+    }
+
+    deinit {
+        if hasAccess { url.stopAccessingSecurityScopedResource() }
+    }
+}
+
 @MainActor
 private func openInDocumentBrowser(_ url: URL) async throws {
     func browser(in controller: UIViewController) -> UIDocumentBrowserViewController? {

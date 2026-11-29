@@ -52,7 +52,8 @@ private extension Color {
 
 struct EditorView: View {
     @Binding var document: MarkdownDocument
-    var documentTitle: String = "Markdown Document"
+    let fileURL: URL?
+    let openLinkedFile: (URL) -> Void
     @Environment(\.colorScheme) private var systemColorScheme
     #if os(macOS)
     @StateObject private var systemAppearance = SystemAppearance()
@@ -103,7 +104,15 @@ struct EditorView: View {
         return luminance > 0.179 ? .light : .dark
     }
     private var preview: some View {
-        MarkdownPreview(source: document.text, fontSize: fontSize, fontChoice: previewFont, canvasBackground: Color(rgb: backgroundRGB), textColor: documentTextColor)
+        MarkdownPreview(
+            source: document.text, fontSize: fontSize, documentURL: fileURL,
+            fontChoice: previewFont, canvasBackground: Color(rgb: backgroundRGB), textColor: documentTextColor
+        )
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.isFileURL else { return .systemAction }
+                openLinkedFile(url.absoluteURL)
+                return .handled
+            })
             .environment(\.colorScheme, canvasScheme)
     }
 
@@ -145,7 +154,7 @@ struct EditorView: View {
         .sheet(isPresented: $showingPrint) {
             PrintPreview(
                 source: document.text,
-                title: documentTitle,
+                title: fileURL?.lastPathComponent ?? "untitled.md",
                 fontChoice: previewFont,
                 fontSize: fontSize
             )
@@ -369,6 +378,7 @@ private struct ResizableSplitDivider: View {
 struct MarkdownPreview: View {
     let source: String
     let fontSize: Double
+    var documentURL: URL?
     var fontChoice: ReaderFont = .system
     var canvasBackground: Color = .white
     var textColor: Color = .primary
@@ -405,8 +415,7 @@ struct MarkdownPreview: View {
     }
 
     private func inline(_ text: String) -> Text {
-        let value = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-        return Text(value ?? AttributedString(text))
+        Text(MarkdownBlocks.inlineText(text, documentURL: documentURL))
     }
 
     private func tableCell(_ text: String, alignment: TableAlignment, header: Bool, width: CGFloat) -> some View {

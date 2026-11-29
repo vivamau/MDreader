@@ -1,16 +1,13 @@
-# MDReader 0.5.1
+# MDReader 0.5.2
 
-Preview release for macOS 14 and later, supporting Apple Silicon and Intel. Build 8.
+Preview release for macOS 14 and later, supporting Apple Silicon and Intel. Build 9.
 
-- Fixes table rows with long wrapped cells rendering on top of subsequent rows.
-- Sizes table columns from their content while preserving horizontal scrolling for wide tables.
-- Keeps cell alignment, alternating row backgrounds, borders, and selected preview fonts intact.
-
-Validation includes the complete regression suite, macOS and iOS Simulator builds, a universal macOS release build, DMG integrity checks, and published asset checksum verification.
+- Fixes links to local files in the Markdown preview. Relative paths resolve from the folder containing the open document.
+- Opens linked Markdown files in an MDReader tab and other files in their default macOS apps. If MDReader needs access to a file, it opens a chooser in that file’s folder.
 
 ## Installation
 
-Download `MDReader-0.5.1-macOS-universal.dmg`, mount it, and drag MDReader to Applications.
+Download `MDReader-0.5.2-macOS-universal.dmg`, mount it, and drag MDReader to Applications.
 
 This preview is ad-hoc signed, **not Developer ID signed or notarized**. macOS Gatekeeper may block its first launch. The matching `.sha256` file provides the download checksum.
 

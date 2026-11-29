@@ -17,6 +17,14 @@ enum TableAlignment: Equatable {
 }
 
 enum MarkdownBlocks {
+    static func inlineText(_ text: String, documentURL: URL?) -> AttributedString {
+        (try? AttributedString(
+            markdown: text,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace),
+            baseURL: documentURL
+        )) ?? AttributedString(text)
+    }
+
     /// Split on unescaped pipes, preserving empty cells and Markdown escapes.
     private static func tableCells(_ line: String) -> [String]? {
         let text = line.trimmingCharacters(in: .whitespaces)
