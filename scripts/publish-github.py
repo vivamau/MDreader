@@ -11,7 +11,7 @@ import urllib.request
 
 root = Path(__file__).resolve().parents[1]
 version = sys.argv[1] if len(sys.argv) > 1 else "0.1.0"
-if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+if not re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", version):
     raise SystemExit("Expected a semantic version")
 repo = "vivamau/MDreader"
 tag = "v" + version
