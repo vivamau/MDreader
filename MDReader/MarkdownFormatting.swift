@@ -93,10 +93,20 @@ private struct MarkdownEdit {
 private enum MarkdownFormatter {
     static func apply(_ command: MarkdownFormatCommand, to text: Binding<String>) {
         #if os(macOS)
-        if let textView = NSApp.keyWindow?.firstResponder as? NSTextView {
+        // Clicking a toolbar button can move first responder away from the
+        // editor, so fall back to searching the key window's views. The edit
+        // itself must run outside the button's event handling: while the click
+        // is being processed, the text editor silently discards programmatic
+        // insertText, so defer it to the next run-loop turn.
+        if let textView = activeTextView() {
             let edit = makeEdit(command, text: textView.string, selection: textView.selectedRange())
-            textView.insertText(edit.replacement, replacementRange: edit.range)
-            textView.setSelectedRange(edit.selection)
+            DispatchQueue.main.async {
+                guard let window = textView.window, window.isVisible else { return }
+                guard NSMaxRange(edit.range) <= (textView.string as NSString).length else { return }
+                textView.insertText(edit.replacement, replacementRange: edit.range)
+                textView.setSelectedRange(edit.selection)
+                window.makeFirstResponder(textView)
+            }
             return
         }
         #else
@@ -187,6 +197,29 @@ private enum MarkdownFormatter {
             return block(snippet.template, focusText: snippet.focusText)
         }
     }
+
+    #if os(macOS)
+    private static func activeTextView() -> NSTextView? {
+        // Only the key window can host the button that was clicked, so never
+        // look at other windows: that could silently edit another document.
+        guard let window = NSApp.keyWindow, window.isVisible, let contentView = window.contentView else {
+            return nil
+        }
+        if let textView = window.firstResponder as? NSTextView { return textView }
+        return editorTextView(in: contentView)
+    }
+
+    private static func editorTextView(in view: NSView) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        if let scrollView = view as? NSScrollView, let document = scrollView.documentView as? NSTextView {
+            return document
+        }
+        for child in view.subviews {
+            if let match = editorTextView(in: child) { return match }
+        }
+        return nil
+    }
+    #endif
 
     #if os(iOS)
     private static func activeTextView() -> UITextView? {
